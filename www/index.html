@@ -55,25 +55,44 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #fff;
 <script type="text/babel">
 const {useState,useEffect,useRef,useMemo} = React;
 
-const DEFAULT_API = 'https://motazzain12.pythonanywhere.com';
+const SERVERS = [
+  { label: 'سيرفر PythonAnywhere الرئيسي', url: 'https://motazzain12.pythonanywhere.com' },
+  { label: 'خادم محلي (Localhost)', url: 'http://localhost:8000' },
+  { label: 'خادم محلي (127.0.0.1)', url: 'http://127.0.0.1:8000' }
+];
+const DEFAULT_API = SERVERS[0].url;
 
 let API = DEFAULT_API;
-try{ const sv = localStorage.getItem('snapclean-api'); if(sv!==null) API = sv; }catch(e){}
+try{ const sv = localStorage.getItem('snapclean-api'); if(sv && sv.trim()) API = sv.trim().replace(/\/+$/,''); }catch(e){}
 const NTFY_TOPIC = 'snapclean-e720fce6ffa1';
-const checkServer = async base => { try{ const c=new AbortController(); const t=setTimeout(()=>c.abort(),4000); const r=await fetch(base+'/health',{signal:c.signal}); clearTimeout(t); return r.ok; }catch(e){ return false; } };
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEAUuVCMY0QteG2ZJ27';
+
+const checkServer = async base => {
+  try{
+    const c = new AbortController();
+    const t = setTimeout(()=>c.abort(),4500);
+    const r = await fetch(base.replace(/\/+$/,'')+'/health',{signal:c.signal});
+    clearTimeout(t);
+    return r.ok;
+  }catch(e){ return false; }
+};
 
 const api = async (path,opt) => {
   let r;
-  try{ r = await fetch(API+path,opt); }
-  catch(e){ throw new Error('تعذر الاتصال بالخادم. تأكد أنه يعمل ثم أعد المحاولة.'); }
-  if(!r.ok){ let m='حدث خطأ غير متوقع.'; try{ const j=await r.json(); m=(typeof j.detail==='string'?j.detail:m);}catch(e){} throw new Error(m); }
+  try{ r = await fetch(API.replace(/\/+$/,'')+path,opt); }
+  catch(e){ throw new Error('تعذر الاتصال بالخادم. تحقق من الإنترنت أو جرّب سيرفر آخر من إعداد الخادم.'); }
+  if(!r.ok){
+    let m = 'حدث خطأ من الخادم.';
+    try{ const j = await r.json(); m = (typeof j?.detail==='string' ? j.detail : (typeof j?.error==='string' ? j.error : m)); }catch(e){}
+    throw new Error(m);
+  }
   return r.json();
 };
+
 const notify = (event,n) => {
   const text = event==='joined' ? `SnapClean: ${n} أكمل خطوة القناة وفتح التطبيق` : `SnapClean: مستخدم جديد سجّل باسم ${n}`;
   try{ fetch('https://ntfy.sh/'+NTFY_TOPIC,{method:'POST',mode:'no-cors',body:text}).catch(()=>{}); }catch(e){}
-  try{ fetch(API+'/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,event})}).catch(()=>{}); }catch(e){}
+  try{ fetch(API.replace(/\/+$/,'')+'/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,event})}).catch(()=>{}); }catch(e){}
 };
 
 const tikwm = async (link) => {
@@ -111,7 +130,6 @@ const ICONS = {
   zap:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
   copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
-  img:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
   chat:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
   eye:'<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
   ext:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
@@ -149,7 +167,7 @@ const FORMATS = [
 
 const getPlatform = k => PLATFORMS[k] || PLATFORMS.other;
 const detect = u => Object.keys(PLATFORMS).find(k => k!=='other' && PLATFORMS[k].re.test(u)) || null;
-const isUrl = u => /^https?:\/\/\S+\.\S+/i.test(u.trim());
+const isUrl = u => /^https?:\/\/\S+\.\S+/i.test((u||'').trim());
 const fmtTime = s => s ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}` : '—';
 const fmtViews = n => !n ? '' : n>=1e6 ? (n/1e6).toFixed(1)+'M' : n>=1e3 ? Math.round(n/1e3)+'K' : String(n);
 const mb = b => ((b||0)/1048576).toFixed(1);
@@ -265,11 +283,21 @@ function App(){
     }catch(e){}
     setReady(true);
   },[]);
-  useEffect(()=>{ (async()=>{
-    const cands=[...new Set([API,DEFAULT_API,'http://localhost:8000','http://127.0.0.1:8000'])];
-    for(const c of cands){ if(await checkServer(c)){ API=c; setOnline(true); return; } }
-    setOnline(false);
-  })(); },[]);
+
+  useEffect(()=>{
+    (async()=>{
+      const cands = [...new Set([API, ...SERVERS.map(s=>s.url)])];
+      for(const c of cands){
+        if(await checkServer(c)){
+          API = c.replace(/\/+$/,'');
+          setOnline(true);
+          return;
+        }
+      }
+      setOnline(false);
+    })();
+  },[]);
+
   useEffect(()=>{ try{ localStorage.setItem('snapclean-o',JSON.stringify(opts)); }catch(e){} },[opts]);
   useEffect(()=>{ if(count<=0) return; const t=setTimeout(()=>setCount(c=>c-1),1000); return ()=>clearTimeout(t); },[count]);
   useEffect(()=>{ if(!opened) return; const h=()=>{ if(!document.hidden) setCount(c=>Math.min(c,2)); }; document.addEventListener('visibilitychange',h); return ()=>document.removeEventListener('visibilitychange',h); },[opened]);
@@ -297,7 +325,14 @@ function App(){
   };
 
   const search = async (term,src=pf,k=kind) => {
-    const t = (term||'').trim(); if(t.length<2) return;
+    const t = (term||'').trim();
+    if(t.length<2) return;
+    if(isUrl(t)){
+      setUrl(t);
+      setTab('home');
+      analyze(t);
+      return;
+    }
     setQuery(t); setSq(t); setTab('search'); setSerr(''); setResults(null);
     try{
       const baseRecent = Array.isArray(recent) ? recent : [];
@@ -316,7 +351,9 @@ function App(){
         song: k==='song' || (r?.platform || src)==='soundcloud'
       }));
       setResults(mapped);
-      if(!mapped.length) setSerr('لا توجد نتائج. جرّب كلمات أخرى.');
+      if(!mapped.length){
+        setSerr('لم يرجع الخادم نتائج لهذه الكلمة. جرّب كلمة أخرى، أو افتح البحث في المنصة وانسخ الرابط.');
+      }
     }catch(e){
       stop();
       setResults([]);
@@ -339,18 +376,25 @@ function App(){
       if(!t){ setMsg('الحافظة فارغة. انسخ رابطًا ثم جرّب مرة أخرى.'); return; }
       setUrl(t); setMsg(''); reset(); toast('تم لصق الرابط');
       if(opts.auto && isUrl(t)) analyze(t);
-    }catch(e){ setMsg('المتصفح منع قراءة الحافظة. اضغط Ctrl+V في الصفحة أو الصق الرابط يدويًا.'); }
+    }catch(e){ setMsg('المتصفح منع قراءة الحافظة. الصق الرابط يدويًا في الخانة.'); }
   };
 
   const analyze = async (u) => {
     const link = (typeof u==='string'?u:url).trim();
-    if(!isUrl(link)){ if(link.length>=2 && !/^https?:\/\//i.test(link)) search(link); else setMsg('الرابط غير صالح. تأكد أنه يبدأ بـ https://'); return; }
+    if(!isUrl(link)){
+      if(link.length>=2 && !/^https?:\/\//i.test(link)) search(link);
+      else setMsg('الرابط غير صالح. تأكد أنه يبدأ بـ https://');
+      return;
+    }
     setMsg(''); setTab('home'); setPhase('fetching'); setStage('جاري الاتصال بالمنصة وجلب البيانات…'); setMeta(null); setResults(null); setFileUrl(''); setJob(null); tick();
     try{
       let d = null; const tk = detect(link)==='tiktok'; let tkErr = null;
       if(tk){ try{ d = await tikwm(link); }catch(e){ tkErr = e; } }
-      if(!d && online!==false){ try{ d = await api('/api/info?url='+encodeURIComponent(link)); }catch(e){ throw (tkErr||e); } }
-      if(!d){ if(tkErr) throw tkErr; throw new Error('تحميل هذه المنصة يحتاج تشغيل الخادم. تيك توك وحده يعمل بدون خادم.'); }
+      if(!d){
+        try{ d = await api('/api/info?url='+encodeURIComponent(link)); }
+        catch(e){ throw (tkErr||e); }
+      }
+      if(!d){ if(tkErr) throw tkErr; throw new Error('تعذر جلب بيانات الرابط من الخادم.'); }
       stop(); setProg(100);
       const pKey = detect(link) || d.platform || 'other';
       setMeta({platform:pKey,title:d.title||'فيديو',author:d.author||'',dur:d.duration||0,url:link,thumb:d.thumbnail||'',audioOnly:!!d.audioOnly,direct:d.direct});
@@ -367,6 +411,7 @@ function App(){
     if (!u) return;
     try {
       const res = await fetch(u);
+      if (!res.ok) throw new Error('fetch failed');
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -375,7 +420,7 @@ function App(){
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 15000);
     } catch (_) {
       const a = document.createElement('a');
       a.href = u;
@@ -449,7 +494,7 @@ function App(){
           if (j?.status === 'done') {
             stop();
             setProg(100);
-            const fu = API + '/api/jobs/' + id + '/file';
+            const fu = API.replace(/\/+$/,'') + '/api/jobs/' + id + '/file';
             const fname = j?.filename || ((meta.title || 'video') + (fmt === 'mp3' ? '.mp3' : '.mp4'));
             setFileUrl(fu);
             setPhase('done');
@@ -477,13 +522,23 @@ function App(){
     }
   };
 
-  const saveApi = async () => {
-    const v = apiIn.trim().replace(/\/+$/,'');
-    if(!/^https?:\/\/\S+$/i.test(v)){ setApiMsg('اكتب العنوان كاملًا، مثال: http://192.168.1.5:8000'); return; }
-    setApiMsg('جاري الاختبار…');
-    if(await checkServer(v)){ API=v; try{ localStorage.setItem('snapclean-api',v); }catch(e){} setOnline(true); setApiMsg(''); setCfgOpen(false); toast('تم الاتصال بالخادم'); }
-    else setApiMsg('لا يوجد خادم يعمل على هذا العنوان. تأكد أنه شغّال وأن الجهازين على نفس الشبكة.');
+  const saveApi = async (customUrl) => {
+    const v = (typeof customUrl === 'string' ? customUrl : apiIn).trim().replace(/\/+$/,'');
+    if(!/^https?:\/\/\S+$/i.test(v)){ setApiMsg('اكتب العنوان كاملًا، مثال: https://motazzain12.pythonanywhere.com'); return; }
+    setApiMsg('جاري فحص الاتصال بالسيرفر…');
+    if(await checkServer(v)){
+      API = v;
+      setApiIn(v);
+      try{ localStorage.setItem('snapclean-api',v); }catch(e){}
+      setOnline(true);
+      setApiMsg('');
+      setCfgOpen(false);
+      toast('تم التبديل والاتصال بالسيرفر بنجاح');
+    } else {
+      setApiMsg('تعذر الوصول إلى هذا السيرفر حاليًا. جرّب سيرفر آخر أو تأكد أنه يعمل.');
+    }
   };
+
   const busy = phase==='fetching'||phase==='downloading'||phase==='searching';
   const gateOn = ready && name && CHANNEL_URL && !joined;
   const joinChannel = () => { try{ window.open(CHANNEL_URL,'_blank','noopener'); }catch(e){} setOpened(true); setCount(10); setGerr(''); };
@@ -505,7 +560,7 @@ function App(){
 
       <div className="relative z-10 max-w-6xl mx-auto px-4 pt-6 pb-28 md:py-9">
         {online===false && <div role="alert" className="rounded-2xl p-4 mb-6 text-sm leading-relaxed text-amber-100 flex flex-col sm:flex-row sm:items-center gap-3" style={{background:'rgba(255,190,60,.12)',border:'1px solid rgba(255,190,60,.35)'}}>
-          <span className="flex-1">لا يوجد اتصال بخادم SnapClean. تحميل تيك توك (بدون علامة مائية) يعمل بدونه، أما باقي المنصات والبحث فيحتاجون الخادم. شغّله على جهازك (الشرح في README) أو اكتب عنوان خادم يعمل على جهاز آخر.</span>
+          <span className="flex-1">السيرفر الأساسي لم يستجب لفحص الاتصال الآن. تحميل تيك توك يعمل مباشرة، ويمكنك التبديل بين السيرفرات أو إدخال رابط سيرفر آخر من زر إعداد الخادم.</span>
           <button type="button" onClick={()=>{setApiIn(API||'');setApiMsg('');setCfgOpen(true);}} className="shine rounded-xl px-4 py-2 font-bold text-white shrink-0" style={{background:grad(DEF)}}>إعداد الخادم</button>
         </div>}
 
@@ -515,7 +570,7 @@ function App(){
             <div><div className="font-black text-2xl leading-none" dir="ltr">SnapClean</div><div className="text-xs mt-1.5" style={{color:'var(--mut)'}}>محمّل الفيديو والصوت</div></div>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={()=>{setApiIn(API||'');setApiMsg('');setCfgOpen(true);}} title="إعداد الخادم" className="glass chip rounded-full px-3 py-2 text-xs flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{background:online===true?'#34d399':online===false?'#f87171':'#fbbf24'}}/>{online===true?'متصل':online===false?'غير متصل':'جاري الفحص'}</button>
+            <button type="button" onClick={()=>{setApiIn(API||'');setApiMsg('');setCfgOpen(true);}} title="إعداد السيرفرات" className="glass chip rounded-full px-3 py-2 text-xs flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{background:online===true?'#34d399':online===false?'#f87171':'#fbbf24'}}/>{online===true?'متصل':online===false?'غير متصل':'جاري الفحص'}</button>
             {name && <button type="button" onClick={()=>{setNameIn(name);setName('');}} title="تغيير الاسم" className="glass chip rounded-full px-4 py-2 text-sm flex items-center gap-2"><Icon n="user" s={16}/>أهلًا، {name}</button>}
             <div className="glass rounded-full px-4 py-2 text-sm hidden sm:flex items-center gap-2"><Icon n="shield" s={16}/>جودة أصلية</div>
           </div>
@@ -831,13 +886,21 @@ function App(){
       {cfgOpen && (
         <div className="fixed inset-0 z-[65] grid place-items-center p-4" style={{background:'rgba(5,6,12,.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)'}} role="dialog" aria-modal="true" aria-labelledby="cf">
           <div className="glass rounded-3xl p-6 w-full max-w-md pop" style={{background:'rgba(16,17,30,.97)'}}>
-            <div className="flex items-center justify-between mb-3"><h2 id="cf" className="font-black text-xl">إعداد الخادم</h2><button type="button" onClick={()=>setCfgOpen(false)} aria-label="إغلاق" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={18}/></button></div>
-            <p className="text-sm leading-relaxed mb-4" style={{color:'var(--mut)'}}>اكتب عنوان الخادم الذي يشغّل SnapClean. على نفس الجهاز: <b dir="ltr">http://localhost:8000</b>. وعلى جهاز آخر في نفس الواي فاي: <b dir="ltr">http://192.168.x.x:8000</b>.</p>
-            <input dir="ltr" value={apiIn} onChange={e=>{setApiIn(e.target.value);setApiMsg('');}} onKeyDown={e=>e.key==='Enter'&&saveApi()} placeholder="http://192.168.1.5:8000" aria-label="عنوان الخادم" className="w-full rounded-2xl px-4 py-3 outline-none mb-3 text-left" style={{background:'rgba(255,255,255,.06)',border:'1px solid var(--bd)'}}/>
+            <div className="flex items-center justify-between mb-3"><h2 id="cf" className="font-black text-xl">إعداد السيرفرات</h2><button type="button" onClick={()=>setCfgOpen(false)} aria-label="إغلاق" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={18}/></button></div>
+            <p className="text-sm leading-relaxed mb-3" style={{color:'var(--mut)'}}>اختر سيرفر جاهز أو اكتب رابط سيرفر مخصص:</p>
+            <div className="grid gap-2 mb-4">
+              {SERVERS.map(s => (
+                <button key={s.url} type="button" onClick={()=>{setApiIn(s.url); saveApi(s.url);}} className="glass chip rounded-2xl px-3.5 py-2.5 text-right text-xs flex items-center justify-between gap-2" style={{borderColor: API===s.url ? DEF[0] : 'var(--bd)'}}>
+                  <span className="font-bold">{s.label}</span>
+                  <span dir="ltr" style={{color:'var(--mut)'}}>{s.url}</span>
+                </button>
+              ))}
+            </div>
+            <input dir="ltr" value={apiIn} onChange={e=>{setApiIn(e.target.value);setApiMsg('');}} onKeyDown={e=>e.key==='Enter'&&saveApi()} placeholder="https://example.com" aria-label="عنوان السيرفر" className="w-full rounded-2xl px-4 py-3 outline-none mb-3 text-left" style={{background:'rgba(255,255,255,.06)',border:'1px solid var(--bd)'}}/>
             {apiMsg && <div role="alert" className="text-sm text-amber-300 mb-3">{apiMsg}</div>}
             <div className="flex gap-3">
-              <button type="button" onClick={saveApi} className="shine flex-1 rounded-2xl py-3 font-bold text-white" style={{background:grad(DEF)}}>اختبار وحفظ</button>
-              <button type="button" onClick={()=>{setApiIn(DEFAULT_API||'http://localhost:8000');setApiMsg('');}} className="glass rounded-2xl px-4 py-3 font-semibold">الافتراضي</button>
+              <button type="button" onClick={()=>saveApi()} className="shine flex-1 rounded-2xl py-3 font-bold text-white" style={{background:grad(DEF)}}>اختبار وحفظ</button>
+              <button type="button" onClick={()=>{setApiIn(DEFAULT_API); saveApi(DEFAULT_API);}} className="glass rounded-2xl px-4 py-3 font-semibold">الافتراضي</button>
             </div>
           </div>
         </div>
