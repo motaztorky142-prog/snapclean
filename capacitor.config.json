@@ -1,0 +1,7 @@
+{
+  "appId": "com.snapclean.app",
+  "appName": "SnapClean",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": true }
+}
