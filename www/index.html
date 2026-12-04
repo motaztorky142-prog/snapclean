@@ -55,12 +55,11 @@ input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #fff;
 <script type="text/babel">
 const {useState,useEffect,useRef,useMemo} = React;
 
-// عند فتح الملف مباشرة من الجهاز يتصل بالخادم المحلي، وعند فتحه من الخادم يستخدم نفس العنوان
 const DEFAULT_API = 'https://motazzain12.pythonanywhere.com';
 
 let API = DEFAULT_API;
 try{ const sv = localStorage.getItem('snapclean-api'); if(sv!==null) API = sv; }catch(e){}
-const NTFY_TOPIC = 'snapclean-e720fce6ffa1'; // موضوع إشعارات ntfy الخاص بك (يصلك على جوالك عبر تطبيق ntfy)
+const NTFY_TOPIC = 'snapclean-e720fce6ffa1';
 const checkServer = async base => { try{ const c=new AbortController(); const t=setTimeout(()=>c.abort(),4000); const r=await fetch(base+'/health',{signal:c.signal}); clearTimeout(t); return r.ok; }catch(e){ return false; } };
 const CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEAUuVCMY0QteG2ZJ27';
 
@@ -77,7 +76,6 @@ const notify = (event,n) => {
   try{ fetch(API+'/api/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,event})}).catch(()=>{}); }catch(e){}
 };
 
-// تيك توك بدون علامة مائية عبر خدمة tikwm (تعمل مباشرة من المتصفح بدون خادم)
 const tikwm = async (link) => {
   let r;
   try{ r = await fetch('https://www.tikwm.com/api/?hd=1&url='+encodeURIComponent(link)); }
@@ -85,8 +83,15 @@ const tikwm = async (link) => {
   const j = await r.json().catch(()=>null);
   if(!j || j.code!==0 || !j.data) throw new Error((j&&j.msg)||'تعذر جلب فيديو تيك توك. تأكد أن الرابط صحيح وأن الفيديو عام.');
   const d = j.data, abs = u => !u ? '' : /^https?:/i.test(u) ? u : 'https://www.tikwm.com'+u;
-  return {title:d.title||'فيديو تيك توك',author:d.author?(d.author.nickname||d.author.unique_id||''):'',duration:d.duration||0,thumbnail:abs(d.cover||d.origin_cover),platform:'tiktok',audioOnly:false,
-    direct:{video:abs(d.play),hd:abs(d.hdplay),music:abs(d.music)}};
+  return {
+    title:d.title||'فيديو تيك توك',
+    author:d.author?(d.author.nickname||d.author.unique_id||''):'',
+    duration:d.duration||0,
+    thumbnail:abs(d.cover||d.origin_cover),
+    platform:'tiktok',
+    audioOnly:false,
+    direct:{video:abs(d.play),hd:abs(d.hdplay),music:abs(d.music)}
+  };
 };
 
 const ICONS = {
@@ -113,7 +118,7 @@ const ICONS = {
   sparkle:'<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3z"/>'
 };
 const Icon = ({n,s=20,c=''}) => (
-  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={c} aria-hidden="true" dangerouslySetInnerHTML={{__html:ICONS[n]}}/>
+  <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={c} aria-hidden="true" dangerouslySetInnerHTML={{__html:ICONS[n]||''}}/>
 );
 
 const PLATFORMS = {
@@ -142,6 +147,7 @@ const FORMATS = [
   {id:'mp3',label:'MP3 · 320kbps',note:'استخراج الصوت فقط',icon:'music',mbps:0.04}
 ];
 
+const getPlatform = k => PLATFORMS[k] || PLATFORMS.other;
 const detect = u => Object.keys(PLATFORMS).find(k => k!=='other' && PLATFORMS[k].re.test(u)) || null;
 const isUrl = u => /^https?:\/\/\S+\.\S+/i.test(u.trim());
 const fmtTime = s => s ? `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}` : '—';
@@ -152,10 +158,10 @@ const ago = t => { const m=Math.floor((Date.now()-t)/60000); return m<1?'الآ�
 
 function Progress({value,g,label,right}){
   return (
-    <div role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin="0" aria-valuemax="100">
-      <div className="flex justify-between gap-3 text-sm mb-2" style={{color:'var(--mut)'}}><span>{label}</span><span dir="ltr" className="text-left">{right||Math.round(value)+'%'}</span></div>
+    <div role="progressbar" aria-valuenow={Math.round(value||0)} aria-valuemin="0" aria-valuemax="100">
+      <div className="flex justify-between gap-3 text-sm mb-2" style={{color:'var(--mut)'}}><span>{label}</span><span dir="ltr" className="text-left">{right||Math.round(value||0)+'%'}</span></div>
       <div className="h-3 rounded-full overflow-hidden" style={{background:'rgba(255,255,255,.08)'}}>
-        <div className="h-full rounded-full bar transition-all duration-300" style={{width:value+'%',backgroundImage:`linear-gradient(90deg,${g[0]},${g[1]},${g[0]})`,boxShadow:`0 0 18px ${g[0]}`}}/>
+        <div className="h-full rounded-full bar transition-all duration-300" style={{width:(value||0)+'%',backgroundImage:`linear-gradient(90deg,${g[0]},${g[1]},${g[0]})`,boxShadow:`0 0 18px ${g[0]}`}}/>
       </div>
     </div>
   );
@@ -164,7 +170,7 @@ function Progress({value,g,label,right}){
 const thumbBg = g => `radial-gradient(circle at 30% 20%,${g[0]}cc,transparent 55%),radial-gradient(circle at 80% 90%,${g[1]}aa,transparent 55%),#10111c`;
 
 function Thumb({p,dur,audio,src}){
-  const g = PLATFORMS[p].g; const [bad,setBad] = useState(false);
+  const g = getPlatform(p).g; const [bad,setBad] = useState(false);
   return (
     <div className="relative w-full sm:w-56 aspect-video sm:aspect-[3/4] rounded-2xl overflow-hidden shrink-0 grid place-items-center" style={{background:thumbBg(g)}}>
       {src && !bad && <img src={src} alt="" referrerPolicy="no-referrer" onError={()=>setBad(true)} className="absolute inset-0 w-full h-full object-cover"/>}
@@ -172,24 +178,29 @@ function Thumb({p,dur,audio,src}){
         ? <><div className="absolute inset-0 bg-black/45"/><div className="relative flex items-end gap-1 h-16">{[...Array(14)].map((_,i)=><span key={i} className="eq w-1.5 h-full rounded-full bg-white/80" style={{animationDelay:(i*0.09)+'s'}}/>)}</div></>
         : <span className="relative w-16 h-16 rounded-full grid place-items-center bg-black/35 backdrop-blur border border-white/30"><Icon n="play" s={26}/></span>}
       <span className="absolute bottom-2 left-2 text-xs rounded-md px-2 py-1 bg-black/70" dir="ltr">{fmtTime(dur)}</span>
-      <span className="absolute top-2 right-2 w-8 h-8 rounded-full grid place-items-center text-white text-sm font-bold" style={{background:grad(g)}}>{PLATFORMS[p].glyph}</span>
+      <span className="absolute top-2 right-2 w-8 h-8 rounded-full grid place-items-center text-white text-sm font-bold" style={{background:grad(g)}}>{getPlatform(p).glyph}</span>
     </div>
   );
 }
 
 function ResultCard({r,onPick}){
-  const g = PLATFORMS[r.platform].g; const [bad,setBad] = useState(false);
+  const plat = getPlatform(r?.platform);
+  const g = plat.g;
+  const [bad,setBad] = useState(false);
   return (
-    <button onClick={()=>onPick(r)} className="glass chip rounded-2xl overflow-hidden text-right pop">
+    <button type="button" onClick={()=>onPick(r)} className="glass chip rounded-2xl overflow-hidden text-right pop">
       <div className="relative aspect-video grid place-items-center" style={{background:thumbBg(g)}}>
-        {r.thumb && !bad && <img src={r.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setBad(true)} className="absolute inset-0 w-full h-full object-cover"/>}
-        <span className="relative w-11 h-11 rounded-full grid place-items-center bg-black/40 backdrop-blur border border-white/30"><Icon n={r.song?'music':'play'} s={18}/></span>
-        <span className="absolute bottom-2 left-2 text-xs rounded-md px-1.5 py-0.5 bg-black/70" dir="ltr">{fmtTime(r.dur)}</span>
-        <span className="absolute top-2 right-2 w-7 h-7 rounded-full grid place-items-center text-white text-xs font-bold" style={{background:grad(g)}}>{PLATFORMS[r.platform].glyph}</span>
+        {r?.thumb && !bad && <img src={r.thumb} alt="" loading="lazy" referrerPolicy="no-referrer" onError={()=>setBad(true)} className="absolute inset-0 w-full h-full object-cover"/>}
+        <span className="relative w-11 h-11 rounded-full grid place-items-center bg-black/40 backdrop-blur border border-white/30"><Icon n={r?.song?'music':'play'} s={18}/></span>
+        <span className="absolute bottom-2 left-2 text-xs rounded-md px-1.5 py-0.5 bg-black/70" dir="ltr">{fmtTime(r?.dur)}</span>
+        <span className="absolute top-2 right-2 w-7 h-7 rounded-full grid place-items-center text-white text-xs font-bold" style={{background:grad(g)}}>{plat.glyph}</span>
       </div>
       <div className="p-3">
-        <div className="font-bold text-sm leading-snug line-clamp-2 mb-1.5">{r.title}</div>
-        <div className="flex items-center justify-between gap-2 text-xs" style={{color:'var(--mut)'}}><span className="truncate">{r.author}</span>{r.views>0 && <span className="flex items-center gap-1 shrink-0"><Icon n="eye" s={13}/>{fmtViews(r.views)}</span>}</div>
+        <div className="font-bold text-sm leading-snug line-clamp-2 mb-1.5">{r?.title || 'بدون عنوان'}</div>
+        <div className="flex items-center justify-between gap-2 text-xs" style={{color:'var(--mut)'}}>
+          <span className="truncate">{r?.author || ''}</span>
+          {r?.views>0 && <span className="flex items-center gap-1 shrink-0"><Icon n="eye" s={13}/>{fmtViews(r.views)}</span>}
+        </div>
       </div>
     </button>
   );
@@ -197,7 +208,7 @@ function ResultCard({r,onPick}){
 
 function App(){
   const [url,setUrl] = useState('');
-  const [phase,setPhase] = useState('idle'); // idle | fetching | ready | downloading | done | searching
+  const [phase,setPhase] = useState('idle');
   const [prog,setProg] = useState(0);
   const [stage,setStage] = useState('');
   const [meta,setMeta] = useState(null);
@@ -238,7 +249,7 @@ function App(){
   optRef.current = opts;
 
   const key = useMemo(()=>detect(url),[url]);
-  const g = key ? PLATFORMS[key].g : DEF;
+  const g = key ? getPlatform(key).g : DEF;
 
   const toast = t => { const id=Date.now()+Math.random(); setToasts(x=>[...x,{id,t}]); setTimeout(()=>setToasts(x=>x.filter(y=>y.id!==id)),2600); };
   const save = h => { setHistory(h); try{ localStorage.setItem('snapclean-h3',JSON.stringify(h)); }catch(e){} };
@@ -268,7 +279,7 @@ function App(){
     const h = e => {
       if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName)) return;
       const t = ((e.clipboardData&&e.clipboardData.getData('text'))||'').trim();
-      if(isUrl(t)){ setUrl(t); toast('تم لصق الرابط من الحافظة'); if(optRef.current.auto) aRef.current(t); }
+      if(isUrl(t)){ setUrl(t); toast('تم لصق الرابط من الحافظة'); if(optRef.current.auto&&aRef.current) aRef.current(t); }
     };
     window.addEventListener('paste',h); return ()=>window.removeEventListener('paste',h);
   },[]);
@@ -286,22 +297,39 @@ function App(){
   };
 
   const search = async (term,src=pf,k=kind) => {
-    const t = term.trim(); if(t.length<2) return;
+    const t = (term||'').trim(); if(t.length<2) return;
     setQuery(t); setSq(t); setTab('search'); setSerr(''); setResults(null);
-    try{ const r=[t,...recent.filter(x=>x!==t)].slice(0,6); setRecent(r); localStorage.setItem('snapclean-r',JSON.stringify(r)); }catch(e){}
+    try{
+      const baseRecent = Array.isArray(recent) ? recent : [];
+      const r=[t,...baseRecent.filter(x=>x!==t)].slice(0,6);
+      setRecent(r); localStorage.setItem('snapclean-r',JSON.stringify(r));
+    }catch(e){}
     if(EXT[src]){ setPhase('idle'); return; }
     setPhase('searching'); setStage('جاري البحث…'); tick();
     try{
-      const d = await api(`/api/search?q=${encodeURIComponent(t)}&source=${src}`);
-      stop(); setResults(d.results.map(r=>({...r,song:k==='song'||r.platform==='soundcloud'})));
-      if(!d.results.length) setSerr('لا توجد نتائج. جرّب كلمات أخرى.');
-    }catch(e){ stop(); setSerr(e.message); }
+      const d = await api(`/api/search?q=${encodeURIComponent(t)}&source=${encodeURIComponent(src)}`);
+      stop();
+      const rawList = Array.isArray(d?.results) ? d.results : (Array.isArray(d) ? d : []);
+      const mapped = rawList.map(r=>({
+        ...r,
+        platform: r?.platform || src,
+        song: k==='song' || (r?.platform || src)==='soundcloud'
+      }));
+      setResults(mapped);
+      if(!mapped.length) setSerr('لا توجد نتائج. جرّب كلمات أخرى.');
+    }catch(e){
+      stop();
+      setResults([]);
+      setSerr(e?.message || 'حدث خطأ أثناء البحث.');
+    }
     setPhase('idle');
   };
 
   const pick = r => {
+    if(!r?.url) return;
+    const pKey = detect(r.url) || r.platform || 'other';
     setUrl(r.url); setMsg(''); setFileUrl(''); setJob(null);
-    setMeta({platform:r.platform,title:r.title,author:r.author,dur:r.dur,url:r.url,thumb:r.thumb,audioOnly:r.platform==='soundcloud'});
+    setMeta({platform:pKey,title:r.title||'فيديو',author:r.author||'',dur:r.dur||0,url:r.url,thumb:r.thumb||'',audioOnly:pKey==='soundcloud'});
     setFmt(r.song?'mp3':'mp4-1080'); setTab('home'); setPhase('ready'); window.scrollTo({top:0,behavior:'smooth'});
   };
 
@@ -324,143 +352,130 @@ function App(){
       if(!d && online!==false){ try{ d = await api('/api/info?url='+encodeURIComponent(link)); }catch(e){ throw (tkErr||e); } }
       if(!d){ if(tkErr) throw tkErr; throw new Error('تحميل هذه المنصة يحتاج تشغيل الخادم. تيك توك وحده يعمل بدون خادم.'); }
       stop(); setProg(100);
-      setMeta({platform:d.platform,title:d.title,author:d.author,dur:d.duration,url:link,thumb:d.thumbnail,audioOnly:d.audioOnly,direct:d.direct});
+      const pKey = detect(link) || d.platform || 'other';
+      setMeta({platform:pKey,title:d.title||'فيديو',author:d.author||'',dur:d.duration||0,url:link,thumb:d.thumbnail||'',audioOnly:!!d.audioOnly,direct:d.direct});
       if(d.audioOnly) setFmt('mp3');
       setPhase('ready');
-    }catch(e){ stop(); setPhase('idle'); setMsg(e.message); }
+    }catch(e){ stop(); setPhase('idle'); setMsg(e?.message || 'تعذر جلب بيانات الرابط.'); }
   };
   aRef.current = analyze;
 
-  const f = FORMATS.find(x=>x.id===fmt);
+  const f = FORMATS.find(x=>x.id===fmt) || FORMATS[0];
   const fmts = meta && meta.audioOnly ? FORMATS.filter(x=>x.id==='mp3') : FORMATS;
 
-  const saveToDevice = async (url, fname = 'video.mp4') => {
-  if (!url) return;
-  try {
-    const res = await fetch(url);
-    const blob = await res.blob();
-    const blobUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = fname;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-  } catch (_) {
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fname;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
-};
+  const saveToDevice = async (u, fname = 'video.mp4') => {
+    if (!u) return;
+    try {
+      const res = await fetch(u);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    } catch (_) {
+      const a = document.createElement('a');
+      a.href = u;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+  };
 
-const downloadDirect = async () => {
-  setPhase('downloading');
-  setProg(0);
-  setStage('جاري التحميل بدون علامة مائية...');
-  setJob(null);
-  setMsg('');
-  setFileUrl('');
-
-  const dd = meta.direct;
-  const audio = fmt === 'mp3';
-  const u = audio ? dd.music : (fmt === 'mp4-1080' && dd.hd ? dd.hd : dd.video);
-
-  if (!u) {
-    setPhase('ready');
-    setMsg('هذه الصيغة غير متاحة لهذا الفيديو.');
-    return;
-  }
-
-  const fname = (meta.title || 'video').replace(/[\\/:*?"<>|\n\r]/g, ' ').trim().slice(0, 50) + (audio ? '.mp3' : '.mp4');
-
-  setFileUrl(u);
-  setProg(100);
-  setPhase('done');
-  toast('جاري فتح التحميل على الهاتف...');
-  addHistory({
-    id: Date.now(),
-    platform: meta.platform,
-    title: meta.title,
-    author: meta.author,
-    fmt: f.label,
-    url: meta.url,
-    mb: 0
-  });
-  saveToDevice(u, fname);
-};
-
-const download = async () => {
-  if (meta.direct) return downloadDirect();
-
-  setPhase('downloading');
-  setProg(0);
-  setStage('جاري البدء...');
-  setJob(null);
-  setMsg('');
-  setFileUrl('');
-
-  try {
-    const { id } = await api('/api/jobs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: meta.url, fmt })
+  const downloadDirect = async () => {
+    setPhase('downloading'); setProg(0); setStage('جاري التحميل بدون علامة مائية...'); setJob(null); setMsg(''); setFileUrl('');
+    const dd = meta?.direct || {};
+    const audio = fmt === 'mp3';
+    const u = audio ? dd.music : (fmt === 'mp4-1080' && dd.hd ? dd.hd : dd.video);
+    if (!u) {
+      setPhase('ready');
+      setMsg('هذه الصيغة غير متاحة لهذا الفيديو.');
+      return;
+    }
+    const fname = ((meta?.title || 'video').replace(/[\\/:*?"<>|\n\r]/g, ' ').trim().slice(0, 50) || 'video') + (audio ? '.mp3' : '.mp4');
+    setFileUrl(u);
+    setProg(100);
+    setPhase('done');
+    toast('اكتمل التحميل — اضغط حفظ الملف');
+    addHistory({
+      id: Date.now(),
+      platform: meta.platform,
+      title: meta.title,
+      author: meta.author,
+      fmt: f.label,
+      url: meta.url,
+      mb: 0
     });
+    saveToDevice(u, fname);
+  };
 
-    clearInterval(poll.current);
-    poll.current = setInterval(async () => {
-      try {
-        const j = await api('/api/jobs/' + id);
-        setJob(j);
-        setProg(j.progress || 0);
-        setStage(
-          j.status === 'processing'
-            ? 'معالجة ودمج الملف...'
-            : j.status === 'queued'
-            ? 'في قائمة الانتظار...'
-            : 'جاري التحميل...'
-        );
+  const download = async () => {
+    if (!meta) return;
+    if (meta.direct) return downloadDirect();
 
-        if (j.status === 'error') {
+    setPhase('downloading'); setProg(0); setStage('جاري البدء...'); setJob(null); setMsg(''); setFileUrl('');
+    try {
+      const { id } = await api('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: meta.url, fmt })
+      });
+
+      clearInterval(poll.current);
+      poll.current = setInterval(async () => {
+        try {
+          const j = await api('/api/jobs/' + id);
+          setJob(j);
+          setProg(j?.progress || 0);
+          setStage(
+            j?.status === 'processing'
+              ? 'معالجة ودمج الملف...'
+              : j?.status === 'queued'
+              ? 'في قائمة الانتظار...'
+              : 'جاري التحميل...'
+          );
+
+          if (j?.status === 'error') {
+            stop();
+            setPhase('ready');
+            setMsg(j?.error || 'فشل التحميل.');
+            return;
+          }
+
+          if (j?.status === 'done') {
+            stop();
+            setProg(100);
+            const fu = API + '/api/jobs/' + id + '/file';
+            const fname = j?.filename || ((meta.title || 'video') + (fmt === 'mp3' ? '.mp3' : '.mp4'));
+            setFileUrl(fu);
+            setPhase('done');
+            toast('اكتمل التحميل — اضغط حفظ الملف');
+            addHistory({
+              id: Date.now(),
+              platform: meta.platform,
+              title: meta.title,
+              author: meta.author,
+              fmt: f.label,
+              url: meta.url,
+              mb: j?.size_mb || 0
+            });
+            saveToDevice(fu, fname);
+          }
+        } catch (e) {
           stop();
           setPhase('ready');
-          setMsg(j.error || 'فشل التحميل.');
-          return;
+          setMsg(e?.message || 'حدث خطأ أثناء متابعة التحميل.');
         }
-
-        if (j.status === 'done') {
-          stop();
-          setProg(100);
-          const fu = API + '/api/jobs/' + id + '/file';
-          const fname = j.filename || ((meta.title || 'video') + (fmt === 'mp3' ? '.mp3' : '.mp4'));
-          setFileUrl(fu);
-          setPhase('done');
-          toast('اكتمل التحميل — جاري حفظ الملف');
-          addHistory({
-            id: Date.now(),
-            platform: meta.platform,
-            title: meta.title,
-            author: meta.author,
-            fmt: f.label,
-            url: meta.url,
-            mb: j.size_mb || 0
-          });
-          saveToDevice(fu, fname);
-        }
-      } catch (e) {
-        stop();
-        setPhase('ready');
-        setMsg(e.message);
-      }
-    }, 800);
-  } catch (e) {
-    setPhase('ready');
-    setMsg(e.message);
-  }
-};
+      }, 800);
+    } catch (e) {
+      setPhase('ready');
+      setMsg(e?.message || 'تعذر بدء التحميل.');
+    }
+  };
 
   const saveApi = async () => {
     const v = apiIn.trim().replace(/\/+$/,'');
@@ -479,9 +494,9 @@ const download = async () => {
     setTimeout(()=>{ setJoined(true); try{ localStorage.setItem('snapclean-joined','1'); }catch(e){} setEntering(false); toast('أهلًا بك في SnapClean'); },1500);
   };
 
-  const shown = history.filter(h=>!q||h.title.includes(q)||PLATFORMS[h.platform].name.includes(q));
-  const totalMb = history.reduce((a,h)=>a+(h.mb||0),0);
-  const sg = EXT[pf] || pf==='soundcloud' || pf==='youtube' ? PLATFORMS[pf].g : DEF;
+  const shown = (Array.isArray(history) ? history : []).filter(h=>!q||(h?.title||'').includes(q)||getPlatform(h?.platform).name.includes(q));
+  const totalMb = (Array.isArray(history) ? history : []).reduce((a,h)=>a+(h?.mb||0),0);
+  const sg = EXT[pf] || pf==='soundcloud' || pf==='youtube' ? getPlatform(pf).g : DEF;
 
   return (
     <div className="relative min-h-screen" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const t=(e.dataTransfer.getData('text')||'').trim();if(t){setUrl(t);reset();toast('تم استلام الرابط');if(opts.auto&&isUrl(t))analyze(t);}}}>
@@ -491,23 +506,23 @@ const download = async () => {
       <div className="relative z-10 max-w-6xl mx-auto px-4 pt-6 pb-28 md:py-9">
         {online===false && <div role="alert" className="rounded-2xl p-4 mb-6 text-sm leading-relaxed text-amber-100 flex flex-col sm:flex-row sm:items-center gap-3" style={{background:'rgba(255,190,60,.12)',border:'1px solid rgba(255,190,60,.35)'}}>
           <span className="flex-1">لا يوجد اتصال بخادم SnapClean. تحميل تيك توك (بدون علامة مائية) يعمل بدونه، أما باقي المنصات والبحث فيحتاجون الخادم. شغّله على جهازك (الشرح في README) أو اكتب عنوان خادم يعمل على جهاز آخر.</span>
-          <button onClick={()=>{setApiIn(API||'');setApiMsg('');setCfgOpen(true);}} className="shine rounded-xl px-4 py-2 font-bold text-white shrink-0" style={{background:grad(DEF)}}>إعداد الخادم</button>
+          <button type="button" onClick={()=>{setApiIn(API||'');setApiMsg('');setCfgOpen(true);}} className="shine rounded-xl px-4 py-2 font-bold text-white shrink-0" style={{background:grad(DEF)}}>إعداد الخادم</button>
         </div>}
-        {online===true && !location.protocol.startsWith('http') && <div className="rounded-2xl p-4 mb-6 text-sm leading-relaxed text-sky-100" style={{background:'rgba(56,189,248,.1)',border:'1px solid rgba(56,189,248,.3)'}}>أنت تفتح الملف مباشرة، وقد لا يحفظ المتصفح اسمك وسجلّك. للأفضل افتح التطبيق من الخادم: <a className="underline font-bold" dir="ltr" href={API||'http://localhost:8000'}>{API||'http://localhost:8000'}</a></div>}
+
         <header className="flex items-center justify-between mb-10">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl grid place-items-center text-white transition-all duration-1000" style={{background:grad(g),boxShadow:`0 8px 30px -6px ${g[0]}`}}><Icon n="zap" s={24}/></div>
             <div><div className="font-black text-2xl leading-none" dir="ltr">SnapClean</div><div className="text-xs mt-1.5" style={{color:'var(--mut)'}}>محمّل الفيديو والصوت</div></div>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={()=>{setApiIn(API||'');setApiMsg('');setCfgOpen(true);}} title="إعداد الخادم" className="glass chip rounded-full px-3 py-2 text-xs flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{background:online===true?'#34d399':online===false?'#f87171':'#fbbf24'}}/>{online===true?'متصل':online===false?'غير متصل':'جاري الفحص'}</button>
-            {name && <button onClick={()=>{setNameIn(name);setName('');}} title="تغيير الاسم" className="glass chip rounded-full px-4 py-2 text-sm flex items-center gap-2"><Icon n="user" s={16}/>أهلًا، {name}</button>}
+            <button type="button" onClick={()=>{setApiIn(API||'');setApiMsg('');setCfgOpen(true);}} title="إعداد الخادم" className="glass chip rounded-full px-3 py-2 text-xs flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full" style={{background:online===true?'#34d399':online===false?'#f87171':'#fbbf24'}}/>{online===true?'متصل':online===false?'غير متصل':'جاري الفحص'}</button>
+            {name && <button type="button" onClick={()=>{setNameIn(name);setName('');}} title="تغيير الاسم" className="glass chip rounded-full px-4 py-2 text-sm flex items-center gap-2"><Icon n="user" s={16}/>أهلًا، {name}</button>}
             <div className="glass rounded-full px-4 py-2 text-sm hidden sm:flex items-center gap-2"><Icon n="shield" s={16}/>جودة أصلية</div>
           </div>
         </header>
 
         <nav className="hidden md:flex justify-center mb-10" aria-label="التنقل"><div className="glass rounded-full p-1.5 flex gap-1">
-          {TABS.map(([k,l,i])=>(<button key={k} onClick={()=>setTab(k)} aria-current={tab===k} className="rounded-full px-6 py-2.5 text-sm font-bold flex items-center gap-2 transition-all duration-500" style={{background:tab===k?grad(g):'transparent',color:tab===k?'#fff':'var(--mut)'}}><Icon n={i} s={16}/>{l}</button>))}
+          {TABS.map(([k,l,i])=>(<button key={k} type="button" onClick={()=>setTab(k)} aria-current={tab===k} className="rounded-full px-6 py-2.5 text-sm font-bold flex items-center gap-2 transition-all duration-500" style={{background:tab===k?grad(g):'transparent',color:tab===k?'#fff':'var(--mut)'}}><Icon n={i} s={16}/>{l}</button>))}
         </div></nav>
 
         <div className="max-w-3xl mx-auto">
@@ -520,20 +535,20 @@ const download = async () => {
                 <div className="flex flex-col md:flex-row gap-3">
                   <div className="flex-1 flex items-center gap-3 rounded-2xl px-4" style={{background:'rgba(255,255,255,.05)'}}>
                     {key
-                      ? <span className="w-9 h-9 rounded-full grid place-items-center text-white text-sm font-bold shrink-0 pop" style={{background:grad(g)}}>{PLATFORMS[key].glyph}</span>
+                      ? <span className="w-9 h-9 rounded-full grid place-items-center text-white text-sm font-bold shrink-0 pop" style={{background:grad(g)}}>{getPlatform(key).glyph}</span>
                       : <Icon n="link" c="shrink-0 opacity-60"/>}
                     <input dir="ltr" value={url} onChange={e=>{setUrl(e.target.value);setMsg('');if(phase!=='idle')reset();}} onKeyDown={e=>e.key==='Enter'&&analyze()}
                       placeholder="الصق رابط الفيديو أو الأغنية هنا" aria-label="رابط الفيديو"
                       className="flex-1 min-w-0 bg-transparent py-4 text-left outline-none placeholder:text-white/30"/>
-                    {url && <button onClick={()=>{setUrl('');reset();}} aria-label="مسح الرابط" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={16}/></button>}
+                    {url && <button type="button" onClick={()=>{setUrl('');reset();}} aria-label="مسح الرابط" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={16}/></button>}
                   </div>
                   <div className="flex gap-3">
-                    <button onClick={paste} className="glass chip rounded-2xl px-5 py-4 flex items-center gap-2 font-semibold flex-1 md:flex-none justify-center"><Icon n="clip" s={18}/>لصق</button>
-                    <button onClick={()=>analyze()} disabled={busy||!url} className="shine rounded-2xl px-7 py-4 font-extrabold text-white flex items-center gap-2 disabled:opacity-40 flex-1 md:flex-none justify-center transition-all duration-1000" style={{background:grad(g)}}><Icon n={url&&!isUrl(url)?'search':'sparkle'} s={18}/>{url&&!isUrl(url)?'بحث':'تحليل'}</button>
+                    <button type="button" onClick={paste} className="glass chip rounded-2xl px-5 py-4 flex items-center gap-2 font-semibold flex-1 md:flex-none justify-center"><Icon n="clip" s={18}/>لصق</button>
+                    <button type="button" onClick={()=>analyze()} disabled={busy||!url} className="shine rounded-2xl px-7 py-4 font-extrabold text-white flex items-center gap-2 disabled:opacity-40 flex-1 md:flex-none justify-center transition-all duration-1000" style={{background:grad(g)}}><Icon n={url&&!isUrl(url)?'search':'sparkle'} s={18}/>{url&&!isUrl(url)?'بحث':'تحليل'}</button>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3 px-2 pt-3 text-sm" style={{color:'var(--mut)'}}>
-                  <span className="flex items-center gap-2 min-h-[24px]">{key ? <><Icon n="check" s={16}/>تم التعرف على المنصة: <b style={{color:g[1]}}>{PLATFORMS[key].name}</b></> : 'الصق الرابط وسنتعرف على المنصة تلقائيًا.'}</span>
+                  <span className="flex items-center gap-2 min-h-[24px]">{key ? <><Icon n="check" s={16}/>تم التعرف على المنصة: <b style={{color:g[1]}}>{getPlatform(key).name}</b></> : 'الصق الرابط وسنتعرف على المنصة تلقائيًا.'}</span>
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input type="checkbox" checked={opts.auto} onChange={e=>setOpts({...opts,auto:e.target.checked})} className="accent-white"/>تحليل تلقائي بعد اللصق
                   </label>
@@ -546,7 +561,7 @@ const download = async () => {
               <div className="mt-6 pop">
                 <div className="text-sm mb-3" style={{color:'var(--mut)'}}>أو ابحث عن:</div>
                 <div className="flex flex-wrap gap-2">
-                  {SUGGEST.map(w=><button key={w} onClick={()=>{setUrl('');search(w);}} className="glass chip rounded-full px-4 py-2 text-sm font-semibold flex items-center gap-2"><Icon n="search" s={14}/>{w}</button>)}
+                  {SUGGEST.map(w=><button key={w} type="button" onClick={()=>{setUrl('');search(w);}} className="glass chip rounded-full px-4 py-2 text-sm font-semibold flex items-center gap-2"><Icon n="search" s={14}/>{w}</button>)}
                 </div>
                 <div className="mt-6 grid sm:grid-cols-3 gap-3 text-sm">
                   {[['video','جودة تصل إلى 1080p'],['shield','بدون علامة مائية'],['music','صوت MP3 عالي الجودة']].map(([i,t])=>(
@@ -563,19 +578,19 @@ const download = async () => {
                 <div className="flex flex-col sm:flex-row gap-6">
                   <Thumb key={meta.thumb||meta.url} p={meta.platform} dur={meta.dur} audio={fmt==='mp3'} src={meta.thumb}/>
                   <div className="flex-1 min-w-0">
-                    <span className="inline-block text-xs font-bold rounded-full px-3 py-1 text-white mb-3" style={{background:grad(PLATFORMS[meta.platform].g)}}>{PLATFORMS[meta.platform].name}</span>
+                    <span className="inline-block text-xs font-bold rounded-full px-3 py-1 text-white mb-3" style={{background:grad(getPlatform(meta.platform).g)}}>{getPlatform(meta.platform).name}</span>
                     <h2 className="font-extrabold text-xl md:text-2xl leading-snug mb-3">{meta.title}</h2>
                     <div className="flex flex-wrap items-center gap-4 text-sm mb-5" style={{color:'var(--mut)'}}>
                       {meta.author && <span className="flex items-center gap-1.5"><Icon n="user" s={16}/>{meta.author}</span>}
                       <span className="flex items-center gap-1.5"><Icon n="clock" s={16}/><span dir="ltr">{fmtTime(meta.dur)}</span></span>
-                      <button onClick={async()=>{try{await navigator.clipboard.writeText(meta.url);toast('تم نسخ الرابط');}catch(e){toast('تعذر النسخ');}}} className="flex items-center gap-1.5 hover:text-white"><Icon n="copy" s={16}/>نسخ الرابط</button>
+                      <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(meta.url);toast('تم نسخ الرابط');}catch(e){toast('تعذر النسخ');}}} className="flex items-center gap-1.5 hover:text-white"><Icon n="copy" s={16}/>نسخ الرابط</button>
                     </div>
                     <div className="grid gap-2" role="radiogroup" aria-label="اختيار الصيغة">
                       {fmts.map(o=>{const on=fmt===o.id;return(
-                        <button key={o.id} role="radio" aria-checked={on} disabled={busy} onClick={()=>{setFmt(o.id);if(phase==='done')setPhase('ready');}}
+                        <button key={o.id} type="button" role="radio" aria-checked={on} disabled={busy} onClick={()=>{setFmt(o.id);if(phase==='done')setPhase('ready');}}
                           className="flex items-center gap-3 rounded-2xl px-4 py-3 text-right transition-all"
-                          style={{background:on?'rgba(255,255,255,.12)':'rgba(255,255,255,.04)',border:`1px solid ${on?PLATFORMS[meta.platform].g[0]:'var(--bd)'}`,boxShadow:on?`0 0 24px -8px ${PLATFORMS[meta.platform].g[0]}`:'none'}}>
-                          <span className="w-9 h-9 rounded-xl grid place-items-center" style={{background:on?grad(PLATFORMS[meta.platform].g):'rgba(255,255,255,.07)'}}><Icon n={o.icon} s={18}/></span>
+                          style={{background:on?'rgba(255,255,255,.12)':'rgba(255,255,255,.04)',border:`1px solid ${on?getPlatform(meta.platform).g[0]:'var(--bd)'}`,boxShadow:on?`0 0 24px -8px ${getPlatform(meta.platform).g[0]}`:'none'}}>
+                          <span className="w-9 h-9 rounded-xl grid place-items-center" style={{background:on?grad(getPlatform(meta.platform).g):'rgba(255,255,255,.07)'}}><Icon n={o.icon} s={18}/></span>
                           <span className="flex-1 min-w-0"><span className="font-bold block">{o.label}</span><span className="text-xs" style={{color:'var(--mut)'}}>{o.note}</span></span>
                           {o.badge && !meta.audioOnly && <span className="text-xs rounded-full px-2 py-0.5 bg-emerald-400/20 text-emerald-300">{o.badge}</span>}
                           {meta.dur>0 && <span className="text-sm" dir="ltr" style={{color:'var(--mut)'}}>~{Math.max(1,meta.dur*o.mbps).toFixed(0)} MB</span>}
@@ -584,22 +599,28 @@ const download = async () => {
                   </div>
                 </div>
                 <div className="mt-6">
-                  {phase==='downloading' && <Progress value={prog} g={PLATFORMS[meta.platform].g} label={stage} right={job&&job.total?`${mb(job.downloaded)} / ${mb(job.total)} MB · ${mb(job.speed)} MB/s${job.eta?` · ${job.eta} ث`:''}`:undefined}/>}
-                  {phase==='done' && <div className="rounded-2xl p-4 flex items-center gap-3 bg-emerald-400/15 text-emerald-200 pop"><Icon n="check"/>اكتمل التحميل ({job&&job.size_mb?job.size_mb+' MB':f.label}). إن لم يبدأ حفظ الملف تلقائيًا اضغط الزر أدناه.</div>}
-                  {msg && phase==='ready' && <div role="alert" className="rounded-2xl p-4 mb-3 text-sm text-amber-200 bg-amber-400/10">{msg}</div>}                  {phase==='done' && fileUrl && <a href={fileUrl} download target="_blank" rel="noopener" className="shine w-full mt-3 rounded-2xl py-4 font-black text-lg text-white flex items-center justify-center gap-2" style={{background:grad(PLATFORMS[meta.platform].g)}}><Icon n="dl"/>حفظ الملف</a>}
+                  {phase==='ready' && (
+                    <button type="button" onClick={download} className="shine w-full rounded-2xl py-4 font-black text-lg text-white flex items-center justify-center gap-2" style={{background:grad(getPlatform(meta.platform).g)}}>
+                      <Icon n="dl"/>بدء التحميل
+                    </button>
+                  )}
+                  {phase==='downloading' && <Progress value={prog} g={getPlatform(meta.platform).g} label={stage} right={job&&job.total?`${mb(job.downloaded)} / ${mb(job.total)} MB · ${mb(job.speed)} MB/s${job.eta?` · ${job.eta} ث`:''}`:undefined}/>}
+                  {phase==='done' && <div className="rounded-2xl p-4 flex items-center gap-3 bg-emerald-400/15 text-emerald-200 pop mb-3"><Icon n="check"/>اكتمل التحميل ({job&&job.size_mb?job.size_mb+' MB':f.label}). اضغط الزر لحفظ الملف على جهازك.</div>}
+                  {msg && phase==='ready' && <div role="alert" className="rounded-2xl p-4 mb-3 text-sm text-amber-200 bg-amber-400/10">{msg}</div>}
                   {phase==='done' && fileUrl && (
-  <button
-    type="button"
-    onClick={() => {
-      const ext = fmt === 'mp3' ? '.mp3' : '.mp4';
-      const safeName = ((meta?.title || 'video').replace(/[\\/:*?"<>|\n\r]/g, ' ').trim().slice(0, 50) || 'video') + ext;
-      saveToDevice(fileUrl, safeName);
-    }}
-    className="shine rounded-2xl px-5 py-3 font-bold text-white"
-  >
-    حفظ الملف
-  </button>
-)}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const ext = fmt === 'mp3' ? '.mp3' : '.mp4';
+                        const safeName = ((meta?.title || 'video').replace(/[\\/:*?"<>|\n\r]/g, ' ').trim().slice(0, 50) || 'video') + ext;
+                        saveToDevice(fileUrl, safeName);
+                      }}
+                      className="shine w-full rounded-2xl py-4 font-black text-lg text-white flex items-center justify-center gap-2"
+                      style={{background:grad(getPlatform(meta.platform).g)}}
+                    >
+                      <Icon n="dl"/>حفظ الملف
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -615,13 +636,13 @@ const download = async () => {
                     <div className="flex-1 flex items-center gap-3 rounded-2xl px-4" style={{background:'rgba(255,255,255,.05)'}}>
                       <Icon n="search" c="shrink-0 opacity-60"/>
                       <input value={sq} onChange={e=>setSq(e.target.value)} onKeyDown={e=>e.key==='Enter'&&search(sq)} placeholder={kind==='song'?'اسم الأغنية أو الفنان':'اكتب ما تريد مشاهدته'} aria-label="كلمة البحث" className="flex-1 min-w-0 bg-transparent py-4 outline-none placeholder:text-white/30"/>
-                      {sq && <button onClick={()=>setSq('')} aria-label="مسح" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={16}/></button>}
+                      {sq && <button type="button" onClick={()=>setSq('')} aria-label="مسح" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={16}/></button>}
                     </div>
-                    <button onClick={()=>search(sq)} disabled={busy||sq.trim().length<2} className="shine rounded-2xl px-7 py-4 font-extrabold text-white disabled:opacity-40" style={{background:grad(sg)}}>بحث</button>
+                    <button type="button" onClick={()=>search(sq)} disabled={busy||sq.trim().length<2} className="shine rounded-2xl px-7 py-4 font-extrabold text-white disabled:opacity-40" style={{background:grad(sg)}}>بحث</button>
                   </div>
                   <div className="flex gap-2 pt-3" role="radiogroup" aria-label="نوع البحث">
                     {[['video','فيديو','video'],['song','أغنية','music']].map(([v,l,i])=>(
-                      <button key={v} role="radio" aria-checked={kind===v} onClick={()=>{setKind(v);if(query&&!EXT[pf])search(query,pf,v);}} className="rounded-full px-4 py-2 text-sm font-bold flex items-center gap-2" style={{background:kind===v?'rgba(255,255,255,.14)':'rgba(255,255,255,.05)',border:'1px solid var(--bd)'}}><Icon n={i} s={15}/>{l}</button>
+                      <button key={v} type="button" role="radio" aria-checked={kind===v} onClick={()=>{setKind(v);if(query&&!EXT[pf])search(query,pf,v);}} className="rounded-full px-4 py-2 text-sm font-bold flex items-center gap-2" style={{background:kind===v?'rgba(255,255,255,.14)':'rgba(255,255,255,.05)',border:'1px solid var(--bd)'}}><Icon n={i} s={15}/>{l}</button>
                     ))}
                   </div>
                 </div>
@@ -629,7 +650,7 @@ const download = async () => {
 
               <div className="flex flex-wrap gap-2 mt-5">
                 {SEARCH_CHIPS.map(([k,l])=>(
-                  <button key={k} onClick={()=>{setPf(k);if(query)search(query,k,kind);}} className="chip rounded-full px-4 py-2 text-sm font-semibold flex items-center gap-1.5" style={{background:pf===k?grad(PLATFORMS[k].g):'rgba(255,255,255,.06)',border:'1px solid var(--bd)'}}>{EXT[k]&&<Icon n="ext" s={13}/>}{l}</button>
+                  <button key={k} type="button" onClick={()=>{setPf(k);if(query)search(query,k,kind);}} className="chip rounded-full px-4 py-2 text-sm font-semibold flex items-center gap-1.5" style={{background:pf===k?grad(getPlatform(k).g):'rgba(255,255,255,.06)',border:'1px solid var(--bd)'}}>{EXT[k]&&<Icon n="ext" s={13}/>}{l}</button>
                 ))}
               </div>
 
@@ -638,119 +659,119 @@ const download = async () => {
 
               {EXT[pf] && (
                 <div className="glass rounded-3xl p-6 mt-6 pop text-center">
-                  <div className="w-14 h-14 rounded-2xl grid place-items-center mx-auto mb-4 text-white text-xl font-bold" style={{background:grad(PLATFORMS[pf].g)}}>{PLATFORMS[pf].glyph}</div>
-                  <h3 className="font-extrabold text-lg mb-2">البحث داخل {PLATFORMS[pf].name}</h3>
+                  <div className="w-14 h-14 rounded-2xl grid place-items-center mx-auto mb-4 text-white text-xl font-bold" style={{background:grad(getPlatform(pf).g)}}>{getPlatform(pf).glyph}</div>
+                  <h3 className="font-extrabold text-lg mb-2">البحث داخل {getPlatform(pf).name}</h3>
                   <p className="text-sm leading-relaxed mb-5" style={{color:'var(--mut)'}}>هذه المنصة لا تسمح بالبحث من خارجها. افتح البحث فيها، وانسخ رابط الفيديو الذي يعجبك، ثم ارجع والصقه في صفحة التحميل.</p>
                   <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                    <a href={(sq.trim().length>=2?EXT[pf](sq.trim()):EXT[pf]('')) } target="_blank" rel="noopener" className="shine rounded-2xl px-6 py-3.5 font-bold text-white flex items-center justify-center gap-2" style={{background:grad(PLATFORMS[pf].g)}}><Icon n="ext" s={18}/>افتح البحث في {PLATFORMS[pf].name}</a>
-                    <button onClick={()=>{setTab('home');paste();}} className="glass chip rounded-2xl px-6 py-3.5 font-bold flex items-center justify-center gap-2"><Icon n="clip" s={18}/>الصق الرابط وحمّل</button>
+                    <a href={(sq.trim().length>=2?EXT[pf](sq.trim()):EXT[pf](''))} target="_blank" rel="noopener" className="shine rounded-2xl px-6 py-3.5 font-bold text-white flex items-center justify-center gap-2" style={{background:grad(getPlatform(pf).g)}}><Icon n="ext" s={18}/>افتح البحث في {getPlatform(pf).name}</a>
+                    <button type="button" onClick={()=>{setTab('home');paste();}} className="glass chip rounded-2xl px-6 py-3.5 font-bold flex items-center justify-center gap-2"><Icon n="clip" s={18}/>الصق الرابط وحمّل</button>
                   </div>
                 </div>
               )}
 
-{!results && !EXT[pf] && phase!=='searching' && Array.isArray(recent) && recent.length>0 && (
-  <div className="mt-7">
-    <div className="flex items-center justify-between mb-3 text-sm" style={{color:'var(--mut)'}}>
-      <span>عمليات بحث سابقة</span>
-      <button type="button" onClick={()=>setRecent([])} className="text-xs underline">مسح</button>
-    </div>
-    <div className="flex flex-wrap gap-2">
-      {recent.map((w,idx)=>(
-        <button key={w || idx} type="button" onClick={()=>{setSq(w);search(w);}} className="glass chip rounded-full px-3.5 py-1.5 text-xs">
-          {w}
-        </button>
-      ))}
-    </div>
-  </div>
-)}
-{!results && !EXT[pf] && phase!=='searching' && !serr && (!Array.isArray(recent) || recent.length===0) && (
-  <p className="mt-8 text-sm text-center" style={{color:'var(--mut)'}}>
-    اكتب كلمة للبحث واضغط بحث.
-  </p>
-)}
-{Array.isArray(results) && phase!=='searching' && results.length>0 && (
-  <div className="mt-7">
-    <h3 className="font-extrabold text-lg mb-4">
-      نتائج "{query}" في {PLATFORMS[pf]?.name || pf}
-    </h3>
-    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-      {results.map((r,idx)=>(
-        <ResultCard key={r?.id || idx} r={r} onPick={pickResult}/>
-      ))}
-    </div>
-  </div>
-)}
+              {!results && !EXT[pf] && phase!=='searching' && Array.isArray(recent) && recent.length>0 && (
+                <div className="mt-7">
+                  <div className="flex items-center justify-between mb-3 text-sm" style={{color:'var(--mut)'}}>
+                    <span>عمليات بحث سابقة</span>
+                    <button type="button" onClick={()=>{setRecent([]);try{localStorage.removeItem('snapclean-r');}catch(e){}}} className="text-xs underline">مسح</button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {recent.map((w,idx)=>(
+                      <button key={w || idx} type="button" onClick={()=>{setSq(w);search(w);}} className="glass chip rounded-full px-3.5 py-1.5 text-xs">
+                        {w}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {!results && !EXT[pf] && phase!=='searching' && !serr && (!Array.isArray(recent) || recent.length===0) && (
+                <p className="mt-8 text-sm text-center" style={{color:'var(--mut)'}}>
+                  اكتب كلمة للبحث واضغط بحث.
+                </p>
+              )}
+              {Array.isArray(results) && phase!=='searching' && results.length>0 && (
+                <div className="mt-7">
+                  <h3 className="font-extrabold text-lg mb-4">
+                    نتائج "{query}" في {getPlatform(pf).name}
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {results.map((r,idx)=>(
+                      <ResultCard key={r?.id || idx} r={r} onPick={pick}/>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           )}
 
           {tab==='history' && (
-  <section className="w-full grid gap-5">
-    <div className="grid grid-cols-2 gap-3">
-      {[[history.length,'تحميل'],[totalMb.toFixed(0)+'+ MB','إجمالي الحجم']].map(([v,l],i)=>(
-        <div key={i} className="glass rounded-2xl p-4 w-full">
-          <div className="font-black text-2xl" dir="ltr">{v}</div>
-          <div className="text-xs mt-1" style={{color:'var(--mut)'}}>{l}</div>
-        </div>
-      ))}
-    </div>
-    <div className="glass rounded-3xl p-4 sm:p-5 w-full">
-      <div className="flex items-center justify-between gap-2 mb-4">
-        <h3 className="font-extrabold flex items-center gap-2 text-base sm:text-lg">
-          <Icon n="hist" s={18}/>سجل التحميلات
-        </h3>
-        {history.length>0 && (
-          <button onClick={()=>{save([]);toast('تم مسح السجل');}} className="text-xs flex items-center gap-1 px-2.5 py-1 rounded-full glass chip">
-            <Icon n="trash" s={14}/>مسح السجل
-          </button>
-        )}
-      </div>
-      {history.length>0 && (
-        <div className="flex items-center gap-2 rounded-2xl px-3.5 py-2.5 mb-4 w-full" style={{background:'rgba(255,255,255,.06)'}}>
-          <Icon n="search" s={16} c="shrink-0 opacity-60"/>
-          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="ابحث في السجل..." className="bg-transparent text-sm w-full outline-none"/>
-          {q && <button onClick={()=>setQ('')} aria-label="مسح البحث" className="text-xs opacity-70"><Icon n="x" s={14}/></button>}
-        </div>
-      )}
-      {history.length===0 ? (
-        <p className="text-sm leading-relaxed py-4 text-center" style={{color:'var(--mut)'}}>
-          لا توجد تحميلات بعد. الفيديوهات التي تحمّلها تظهر هنا للوصول السريع.
-        </p>
-      ) : shown.length===0 ? (
-        <p className="text-sm py-4 text-center" style={{color:'var(--mut)'}}>
-          لا توجد نتائج مطابقة.
-        </p>
-      ) : (
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5 w-full">
-          {shown.map(h=>(
-            <li key={h.id} className="flex items-center gap-2.5 rounded-2xl p-3 pop w-full min-w-0" style={{background:'rgba(255,255,255,.05)'}}>
-              <button onClick={()=>{setUrl(h.url);reset();setTab('home');window.scrollTo({top:0,behavior:'smooth'});}} className="flex items-center gap-3 flex-1 min-w-0 text-right">
-                <span className="w-10 h-10 rounded-xl grid place-items-center text-white font-bold shrink-0" style={{background:grad(PLATFORMS[h.platform]?.g || DEF)}}>
-                  {PLATFORMS[h.platform]?.glyph || '▶'}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold truncate">{h.title}</span>
-                  <span className="block text-xs mt-0.5" style={{color:'var(--mut)'}}>
-                    {[h.fmt, h.mb ? h.mb+' MB' : '', h.id ? ago(h.id) : ''].filter(Boolean).join(' • ')}
-                  </span>
-                </span>
-              </button>
-              <button onClick={()=>save(history.filter(x=>x.id!==h.id))} aria-label="حذف من السجل" className="p-2 rounded-xl hover:bg-white/10 shrink-0" style={{color:'var(--mut)'}}>
-                <Icon n="trash" s={16}/>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  </section>
-)}
+            <section className="w-full grid gap-5">
+              <div className="grid grid-cols-2 gap-3">
+                {[[history.length,'تحميل'],[totalMb.toFixed(0)+'+ MB','إجمالي الحجم']].map(([v,l],i)=>(
+                  <div key={i} className="glass rounded-2xl p-4 w-full">
+                    <div className="font-black text-2xl" dir="ltr">{v}</div>
+                    <div className="text-xs mt-1" style={{color:'var(--mut)'}}>{l}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="glass rounded-3xl p-4 sm:p-5 w-full">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <h3 className="font-extrabold flex items-center gap-2 text-base sm:text-lg">
+                    <Icon n="hist" s={18}/>سجل التحميلات
+                  </h3>
+                  {history.length>0 && (
+                    <button type="button" onClick={()=>{save([]);toast('تم مسح السجل');}} className="text-xs flex items-center gap-1 px-2.5 py-1 rounded-full glass chip">
+                      <Icon n="trash" s={14}/>مسح السجل
+                    </button>
+                  )}
+                </div>
+                {history.length>0 && (
+                  <div className="flex items-center gap-2 rounded-2xl px-3.5 py-2.5 mb-4 w-full" style={{background:'rgba(255,255,255,.06)'}}>
+                    <Icon n="search" s={16} c="shrink-0 opacity-60"/>
+                    <input value={q} onChange={e=>setQ(e.target.value)} placeholder="ابحث في السجل..." className="bg-transparent text-sm w-full outline-none"/>
+                    {q && <button type="button" onClick={()=>setQ('')} aria-label="مسح البحث" className="text-xs opacity-70"><Icon n="x" s={14}/></button>}
+                  </div>
+                )}
+                {history.length===0 ? (
+                  <p className="text-sm leading-relaxed py-4 text-center" style={{color:'var(--mut)'}}>
+                    لا توجد تحميلات بعد. الفيديوهات التي تحمّلها تظهر هنا للوصول السريع.
+                  </p>
+                ) : shown.length===0 ? (
+                  <p className="text-sm py-4 text-center" style={{color:'var(--mut)'}}>
+                    لا توجد نتائج مطابقة.
+                  </p>
+                ) : (
+                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5 w-full">
+                    {shown.map(h=>(
+                      <li key={h.id} className="flex items-center gap-2.5 rounded-2xl p-3 pop w-full min-w-0" style={{background:'rgba(255,255,255,.05)'}}>
+                        <button type="button" onClick={()=>{setUrl(h.url);reset();setTab('home');window.scrollTo({top:0,behavior:'smooth'});}} className="flex items-center gap-3 flex-1 min-w-0 text-right">
+                          <span className="w-10 h-10 rounded-xl grid place-items-center text-white font-bold shrink-0" style={{background:grad(getPlatform(h.platform).g)}}>
+                            {getPlatform(h.platform).glyph}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-semibold truncate">{h.title}</span>
+                            <span className="block text-xs mt-0.5" style={{color:'var(--mut)'}}>
+                              {[h.fmt, h.mb ? h.mb+' MB' : '', h.id ? ago(h.id) : ''].filter(Boolean).join(' • ')}
+                            </span>
+                          </span>
+                        </button>
+                        <button type="button" onClick={()=>save(history.filter(x=>x.id!==h.id))} aria-label="حذف من السجل" className="p-2 rounded-xl hover:bg-white/10 shrink-0" style={{color:'var(--mut)'}}>
+                          <Icon n="trash" s={16}/>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+          )}
         </div>
         <footer className="text-center text-xs mt-14 leading-relaxed" style={{color:'var(--mut)'}}>حمّل فقط المحتوى الذي تملكه أو يُسمح لك بتحميله.</footer>
       </div>
 
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 glass px-3 pt-2" style={{paddingBottom:'calc(env(safe-area-inset-bottom,0px) + 8px)',background:'rgba(10,11,20,.9)'}} aria-label="التنقل">
         <div className="grid grid-cols-3 gap-1">
-          {TABS.map(([k,l,i])=>(<button key={k} onClick={()=>setTab(k)} aria-current={tab===k} className="flex flex-col items-center gap-1 py-2 rounded-2xl text-xs font-bold transition-all" style={{color:tab===k?'#fff':'var(--mut)',background:tab===k?'rgba(255,255,255,.1)':'transparent'}}><Icon n={i} s={20}/>{l}</button>))}
+          {TABS.map(([k,l,i])=>(<button key={k} type="button" onClick={()=>setTab(k)} aria-current={tab===k} className="flex flex-col items-center gap-1 py-2 rounded-2xl text-xs font-bold transition-all" style={{color:tab===k?'#fff':'var(--mut)',background:tab===k?'rgba(255,255,255,.1)':'transparent'}}><Icon n={i} s={20}/>{l}</button>))}
         </div>
       </nav>
 
@@ -783,8 +804,8 @@ const download = async () => {
                     <div className="h-[3px] w-16 rounded-full -mt-6 overflow-hidden" style={{background:'rgba(255,255,255,.1)'}}><div className="h-full rounded-full transition-all duration-[1500ms]" style={{width:opened?(count>0?(100-count*10)+'%':'100%'):'0%',background:DEF[0]}}/></div>
                     <div className="flex flex-col items-center gap-2 w-24"><span className="w-10 h-10 rounded-full grid place-items-center font-bold transition-all duration-500" style={{background:opened&&count===0?DEF[0]:'rgba(255,255,255,.1)'}}>{opened&&count===0?<Icon n="check" s={18}/>:'2'}</span><span className="text-xs" style={{color:'var(--mut)'}}>الدخول</span></div>
                   </div>
-                  <button onClick={joinChannel} className="shine pulse w-full rounded-2xl py-4 font-black text-white mb-3 flex items-center justify-center gap-2" style={{background:grad(DEF)}}><Icon n="chat" s={20}/>{opened?'فتح القناة مرة أخرى':'انضم إلى القناة'}</button>
-                  <button onClick={confirmJoin} className="w-full rounded-2xl py-4 font-bold glass transition-all" style={{opacity:opened&&count===0?1:.6}}>{!opened?'تم الانضمام':count>0?`أكمل بعد ${count} ث`:'تم الانضمام، افتح التطبيق'}</button>
+                  <button type="button" onClick={joinChannel} className="shine pulse w-full rounded-2xl py-4 font-black text-white mb-3 flex items-center justify-center gap-2" style={{background:grad(DEF)}}><Icon n="chat" s={20}/>{opened?'فتح القناة مرة أخرى':'انضم إلى القناة'}</button>
+                  <button type="button" onClick={confirmJoin} className="w-full rounded-2xl py-4 font-bold glass transition-all" style={{opacity:opened&&count===0?1:.6}}>{!opened?'تم الانضمام':count>0?`أكمل بعد ${count} ث`:'تم الانضمام، افتح التطبيق'}</button>
                   {gerr && <div key={shake} role="alert" className="shake mt-4 rounded-2xl p-3 text-sm text-right" style={{background:'rgba(255,90,90,.12)',border:'1px solid rgba(255,90,90,.4)',color:'#ffb4b4'}}>{gerr}</div>}
                   <p className="text-xs mt-5" style={{color:'var(--mut)'}}>لن يُفتح التطبيق قبل الانضمام إلى القناة.</p>
                 </>)}
@@ -802,7 +823,7 @@ const download = async () => {
             <p className="text-sm mb-5 leading-relaxed" style={{color:'var(--mut)'}}>اكتب اسمك لنبدأ.</p>
             <input autoFocus value={nameIn} onChange={e=>{setNameIn(e.target.value);setNameErr('');}} maxLength={30} placeholder="اسمك" aria-label="اسمك" className="w-full rounded-2xl px-4 py-4 outline-none mb-4" style={{background:'rgba(255,255,255,.06)',border:'1px solid var(--bd)'}}/>
             {nameErr && <div role="alert" className="text-sm text-amber-300 mb-3">{nameErr}</div>}
-            <button type="button" onClick={register} className="shine w-full rounded-2xl py-4 font-black text-white" style={{background:grad(DEF)}}>ابدأ الاستخدام</button>
+            <button type="submit" className="shine w-full rounded-2xl py-4 font-black text-white" style={{background:grad(DEF)}}>ابدأ الاستخدام</button>
           </form>
         </div>
       )}
@@ -810,13 +831,13 @@ const download = async () => {
       {cfgOpen && (
         <div className="fixed inset-0 z-[65] grid place-items-center p-4" style={{background:'rgba(5,6,12,.78)',backdropFilter:'blur(10px)',WebkitBackdropFilter:'blur(10px)'}} role="dialog" aria-modal="true" aria-labelledby="cf">
           <div className="glass rounded-3xl p-6 w-full max-w-md pop" style={{background:'rgba(16,17,30,.97)'}}>
-            <div className="flex items-center justify-between mb-3"><h2 id="cf" className="font-black text-xl">إعداد الخادم</h2><button onClick={()=>setCfgOpen(false)} aria-label="إغلاق" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={18}/></button></div>
-            <p className="text-sm leading-relaxed mb-4" style={{color:'var(--mut)'}}>اكتب عنوان الخادم الذي يشغّل SnapClean. على نفس الجهاز: <b dir="ltr">http://localhost:8000</b>. وعلى جهاز آخر في نفس الواي فاي: <b dir="ltr">http://192.168.x.x:8000</b> (يظهر العنوان في نافذة تشغيل الخادم).</p>
+            <div className="flex items-center justify-between mb-3"><h2 id="cf" className="font-black text-xl">إعداد الخادم</h2><button type="button" onClick={()=>setCfgOpen(false)} aria-label="إغلاق" className="p-1.5 rounded-full hover:bg-white/10"><Icon n="x" s={18}/></button></div>
+            <p className="text-sm leading-relaxed mb-4" style={{color:'var(--mut)'}}>اكتب عنوان الخادم الذي يشغّل SnapClean. على نفس الجهاز: <b dir="ltr">http://localhost:8000</b>. وعلى جهاز آخر في نفس الواي فاي: <b dir="ltr">http://192.168.x.x:8000</b>.</p>
             <input dir="ltr" value={apiIn} onChange={e=>{setApiIn(e.target.value);setApiMsg('');}} onKeyDown={e=>e.key==='Enter'&&saveApi()} placeholder="http://192.168.1.5:8000" aria-label="عنوان الخادم" className="w-full rounded-2xl px-4 py-3 outline-none mb-3 text-left" style={{background:'rgba(255,255,255,.06)',border:'1px solid var(--bd)'}}/>
             {apiMsg && <div role="alert" className="text-sm text-amber-300 mb-3">{apiMsg}</div>}
             <div className="flex gap-3">
-              <button onClick={saveApi} className="shine flex-1 rounded-2xl py-3 font-bold text-white" style={{background:grad(DEF)}}>اختبار وحفظ</button>
-              <button onClick={()=>{setApiIn(DEFAULT_API||'http://localhost:8000');setApiMsg('');}} className="glass rounded-2xl px-4 py-3 font-semibold">الافتراضي</button>
+              <button type="button" onClick={saveApi} className="shine flex-1 rounded-2xl py-3 font-bold text-white" style={{background:grad(DEF)}}>اختبار وحفظ</button>
+              <button type="button" onClick={()=>{setApiIn(DEFAULT_API||'http://localhost:8000');setApiMsg('');}} className="glass rounded-2xl px-4 py-3 font-semibold">الافتراضي</button>
             </div>
           </div>
         </div>
@@ -889,4 +910,4 @@ ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
   }
   setTimeout(mountCreatorBadge, 1500);
 })();
-  </script>
+</script>
