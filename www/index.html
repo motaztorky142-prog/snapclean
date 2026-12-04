@@ -586,9 +586,20 @@ const download = async () => {
                 <div className="mt-6">
                   {phase==='downloading' && <Progress value={prog} g={PLATFORMS[meta.platform].g} label={stage} right={job&&job.total?`${mb(job.downloaded)} / ${mb(job.total)} MB · ${mb(job.speed)} MB/s${job.eta?` · ${job.eta} ث`:''}`:undefined}/>}
                   {phase==='done' && <div className="rounded-2xl p-4 flex items-center gap-3 bg-emerald-400/15 text-emerald-200 pop"><Icon n="check"/>اكتمل التحميل ({job&&job.size_mb?job.size_mb+' MB':f.label}). إن لم يبدأ حفظ الملف تلقائيًا اضغط الزر أدناه.</div>}
-                  {msg && phase==='ready' && <div role="alert" className="rounded-2xl p-4 mb-3 text-sm text-amber-200 bg-amber-400/10">{msg}</div>}
-                  {phase==='done' && fileUrl && <a href={fileUrl} download target="_blank" rel="noopener" className="shine w-full mt-3 rounded-2xl py-4 font-black text-lg text-white flex items-center justify-center gap-2" style={{background:grad(PLATFORMS[meta.platform].g)}}><Icon n="dl"/>حفظ الملف</a>}
-                  {(phase==='ready'||phase==='done') && <button onClick={download} className={(phase==='done'?'glass ':'shine ')+'w-full mt-3 rounded-2xl py-4 font-black text-lg text-white flex items-center justify-center gap-2'} style={phase==='done'?{}:{background:grad(PLATFORMS[meta.platform].g),boxShadow:`0 14px 40px -12px ${PLATFORMS[meta.platform].g[0]}`}}><Icon n="dl"/>{phase==='done'?'تحميل مرة أخرى':`تحميل ${f.label}`}</button>}
+                  {msg && phase==='ready' && <div role="alert" className="rounded-2xl p-4 mb-3 text-sm text-amber-200 bg-amber-400/10">{msg}</div>}                  {phase==='done' && fileUrl && <a href={fileUrl} download target="_blank" rel="noopener" className="shine w-full mt-3 rounded-2xl py-4 font-black text-lg text-white flex items-center justify-center gap-2" style={{background:grad(PLATFORMS[meta.platform].g)}}><Icon n="dl"/>حفظ الملف</a>}
+                  {phase==='done' && fileUrl && (
+  <button
+    type="button"
+    onClick={() => {
+      const ext = fmt === 'mp3' ? '.mp3' : '.mp4';
+      const safeName = ((meta?.title || 'video').replace(/[\\/:*?"<>|\n\r]/g, ' ').trim().slice(0, 50) || 'video') + ext;
+      saveToDevice(fileUrl, safeName);
+    }}
+    className="shine rounded-2xl px-5 py-3 font-bold text-white"
+  >
+    حفظ الملف
+  </button>
+)}
                 </div>
               </div>
             )}
