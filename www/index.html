@@ -334,50 +334,127 @@ function App(){
   const f = FORMATS.find(x=>x.id===fmt);
   const fmts = meta && meta.audioOnly ? FORMATS.filter(x=>x.id==='mp3') : FORMATS;
 
-  const downloadDirect = async () => {
-    setPhase('downloading'); setProg(0); setStage('جاري التحميل بدون علامة مائية…'); setJob(null); setMsg(''); setFileUrl('');
-    const dd = meta.direct, audio = fmt==='mp3';
-    const u = audio ? dd.music : (fmt==='mp4-1080' && dd.hd ? dd.hd : dd.video);
-    if(!u){ setPhase('ready'); setMsg('هذه الصيغة غير متاحة لهذا الفيديو.'); return; }
-    const fname = (meta.title||'tiktok').replace(/[\\/:*?"<>|\n\r]/g,' ').trim().slice(0,60)+(audio?'.mp3':'.mp4');
-    try{
-      const res = await fetch(u); if(!res.ok) throw new Error('x');
-      const total = +res.headers.get('content-length')||0, reader = res.body.getReader(), chunks = []; let got = 0, p = 0;
-      for(;;){ const {done,value} = await reader.read(); if(done) break; chunks.push(value); got += value.length; p = total ? Math.min(99,got/total*100) : Math.min(95,p+3); setProg(p); setJob({total,downloaded:got,speed:0,eta:0}); }
-      const bu = URL.createObjectURL(new Blob(chunks,{type:audio?'audio/mpeg':'video/mp4'}));
-      setFileUrl(bu); setProg(100); setJob({size_mb:+(got/1048576).toFixed(1)}); setPhase('done'); toast('اكتمل التحميل');
-      addHistory({id:Date.now(),platform:meta.platform,title:meta.title,author:meta.author,fmt:f.label,url:meta.url,mb:+(got/1048576).toFixed(1),t:Date.now()});
-      const a = document.createElement('a'); a.href = bu; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
-    }catch(e){
-      setFileUrl(u); setProg(100); setPhase('done'); window.open(u,'_blank');
-      toast('إن لم يبدأ الحفظ، اضغط مطولًا على الفيديو واختر حفظ');
-      addHistory({id:Date.now(),platform:meta.platform,title:meta.title,author:meta.author,fmt:f.label,url:meta.url,mb:0,t:Date.now()});
-    }
-  };
+  const saveToDevice = (url, fname) => {
+  if (!url) return;
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fname || 'video.mp4';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch (_) {}
+  try {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  } catch (_) {}
+};
 
-  const download = async () => {
-    if(meta.direct) return downloadDirect();
-    setPhase('downloading'); setProg(0); setStage('جاري البدء…'); setJob(null); setMsg(''); setFileUrl('');
-    try{
-      const {id} = await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:meta.url,fmt})});
-      clearInterval(poll.current);
-      poll.current = setInterval(async()=>{
-        try{
-          const j = await api('/api/jobs/'+id);
-          setJob(j); setProg(j.progress||0);
-          setStage(j.status==='processing'?'معالجة ودمج الملف…':j.status==='queued'?'في قائمة الانتظار…':'جاري التحميل…');
-          if(j.status==='error'){ stop(); setPhase('ready'); setMsg(j.error||'فشل التحميل.'); }
-          if(j.status==='done'){
-            stop(); setProg(100);
-            const fu = API+'/api/jobs/'+id+'/file';
-            setFileUrl(fu); setPhase('done'); toast('اكتمل التحميل');
-            addHistory({id:Date.now(),platform:meta.platform,title:meta.title,author:meta.author,fmt:f.label,url:meta.url,mb:j.size_mb||0,t:Date.now()});
-            const a=document.createElement('a'); a.href=fu; a.download=j.filename||''; document.body.appendChild(a); a.click(); a.remove();
-          }
-        }catch(e){ stop(); setPhase('ready'); setMsg(e.message); }
-      },800);
-    }catch(e){ setPhase('ready'); setMsg(e.message); }
-  };
+const downloadDirect = async () => {
+  setPhase('downloading');
+  setProg(0);
+  setStage('جاري التحميل بدون علامة مائية...');
+  setJob(null);
+  setMsg('');
+  setFileUrl('');
+
+  const dd = meta.direct;
+  const audio = fmt === 'mp3';
+  const u = audio ? dd.music : (fmt === 'mp4-1080' && dd.hd ? dd.hd : dd.video);
+
+  if (!u) {
+    setPhase('ready');
+    setMsg('هذه الصيغة غير متاحة لهذا الفيديو.');
+    return;
+  }
+
+  const fname = (meta.title || 'video').replace(/[\\/:*?"<>|\n\r]/g, ' ').trim().slice(0, 50) + (audio ? '.mp3' : '.mp4');
+
+  setFileUrl(u);
+  setProg(100);
+  setPhase('done');
+  toast('جاري فتح التحميل على الهاتف...');
+  addHistory({
+    id: Date.now(),
+    platform: meta.platform,
+    title: meta.title,
+    author: meta.author,
+    fmt: f.label,
+    url: meta.url,
+    mb: 0
+  });
+  saveToDevice(u, fname);
+};
+
+const download = async () => {
+  if (meta.direct) return downloadDirect();
+
+  setPhase('downloading');
+  setProg(0);
+  setStage('جاري البدء...');
+  setJob(null);
+  setMsg('');
+  setFileUrl('');
+
+  try {
+    const { id } = await api('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: meta.url, fmt })
+    });
+
+    clearInterval(poll.current);
+    poll.current = setInterval(async () => {
+      try {
+        const j = await api('/api/jobs/' + id);
+        setJob(j);
+        setProg(j.progress || 0);
+        setStage(
+          j.status === 'processing'
+            ? 'معالجة ودمج الملف...'
+            : j.status === 'queued'
+            ? 'في قائمة الانتظار...'
+            : 'جاري التحميل...'
+        );
+
+        if (j.status === 'error') {
+          stop();
+          setPhase('ready');
+          setMsg(j.error || 'فشل التحميل.');
+          return;
+        }
+
+        if (j.status === 'done') {
+          stop();
+          setProg(100);
+          const fu = API + '/api/jobs/' + id + '/file';
+          const fname = j.filename || ((meta.title || 'video') + (fmt === 'mp3' ? '.mp3' : '.mp4'));
+          setFileUrl(fu);
+          setPhase('done');
+          toast('اكتمل التحميل — جاري حفظ الملف');
+          addHistory({
+            id: Date.now(),
+            platform: meta.platform,
+            title: meta.title,
+            author: meta.author,
+            fmt: f.label,
+            url: meta.url,
+            mb: j.size_mb || 0
+          });
+          saveToDevice(fu, fname);
+        }
+      } catch (e) {
+        stop();
+        setPhase('ready');
+        setMsg(e.message);
+      }
+    }, 800);
+  } catch (e) {
+    setPhase('ready');
+    setMsg(e.message);
+  }
+};
 
   const saveApi = async () => {
     const v = apiIn.trim().replace(/\/+$/,'');
