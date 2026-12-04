@@ -334,21 +334,27 @@ function App(){
   const f = FORMATS.find(x=>x.id===fmt);
   const fmts = meta && meta.audioOnly ? FORMATS.filter(x=>x.id==='mp3') : FORMATS;
 
-  const saveToDevice = (url, fname) => {
+  const saveToDevice = async (url, fname = 'video.mp4') => {
   if (!url) return;
   try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = fname || 'video.mp4';
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
+    a.href = blobUrl;
+    a.download = fname;
     document.body.appendChild(a);
     a.click();
     a.remove();
-  } catch (_) {}
-  try {
-    window.open(url, '_blank', 'noopener,noreferrer');
-  } catch (_) {}
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+  } catch (_) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
 };
 
 const downloadDirect = async () => {
