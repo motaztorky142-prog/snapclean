@@ -648,20 +648,38 @@ const download = async () => {
                 </div>
               )}
 
-              {!results && !EXT[pf] && phase!=='searching' && recent.length>0 && (
-                <div className="mt-7">
-                  <div className="flex items-center justify-between mb-3 text-sm" style={{color:'var(--mut)'}}><span>عمليات بحث سابقة</span><button onClick={()=>{setRecent([]);try{localStorage.removeItem('snapclean-r');}catch(e){}}} className="hover:text-white">مسح</button></div>
-                  <div className="flex flex-wrap gap-2">{recent.map(w=><button key={w} onClick={()=>{setSq(w);search(w);}} className="glass chip rounded-full px-4 py-2 text-sm flex items-center gap-2"><Icon n="hist" s={14}/>{w}</button>)}</div>
-                </div>
-              )}
-              {!results && !EXT[pf] && phase!=='searching' && !serr && recent.length===0 && <p className="mt-8 text-sm" style={{color:'var(--mut)'}}>اكتب كلمة واضغط بحث، وستظهر لك النتائج.</p>}
-
-              {results && phase!=='searching' && results.length>0 && (
-                <div className="mt-7">
-                  <h3 className="font-extrabold text-lg mb-4">نتائج «{query}» في {PLATFORMS[pf].name}</h3>
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">{results.map(r=><ResultCard key={r.id} r={r} onPick={pick}/>)}</div>
-                </div>
-              )}
+{!results && !EXT[pf] && phase!=='searching' && Array.isArray(recent) && recent.length>0 && (
+  <div className="mt-7">
+    <div className="flex items-center justify-between mb-3 text-sm" style={{color:'var(--mut)'}}>
+      <span>عمليات بحث سابقة</span>
+      <button type="button" onClick={()=>setRecent([])} className="text-xs underline">مسح</button>
+    </div>
+    <div className="flex flex-wrap gap-2">
+      {recent.map((w,idx)=>(
+        <button key={w || idx} type="button" onClick={()=>{setSq(w);search(w);}} className="glass chip rounded-full px-3.5 py-1.5 text-xs">
+          {w}
+        </button>
+      ))}
+    </div>
+  </div>
+)}
+{!results && !EXT[pf] && phase!=='searching' && !serr && (!Array.isArray(recent) || recent.length===0) && (
+  <p className="mt-8 text-sm text-center" style={{color:'var(--mut)'}}>
+    اكتب كلمة للبحث واضغط بحث.
+  </p>
+)}
+{Array.isArray(results) && phase!=='searching' && results.length>0 && (
+  <div className="mt-7">
+    <h3 className="font-extrabold text-lg mb-4">
+      نتائج "{query}" في {PLATFORMS[pf]?.name || pf}
+    </h3>
+    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+      {results.map((r,idx)=>(
+        <ResultCard key={r?.id || idx} r={r} onPick={pickResult}/>
+      ))}
+    </div>
+  </div>
+)}
             </section>
           )}
 
