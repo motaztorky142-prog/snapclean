@@ -648,34 +648,67 @@ const download = async () => {
             </section>
           )}
 
-          {tab==='history' && <aside className="grid gap-5">
-            <div className="grid grid-cols-2 gap-3">
-              {[[history.length,'تحميل'],[totalMb.toFixed(0)+' MB','إجمالي الحجم']].map(([v,l])=>(
-                <div key={l} className="glass rounded-2xl p-4"><div className="font-black text-2xl" dir="ltr" style={{textAlign:'right'}}>{v}</div><div className="text-xs mt-1" style={{color:'var(--mut)'}}>{l}</div></div>
-              ))}
-            </div>
-            <div className="glass rounded-3xl p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-extrabold flex items-center gap-2"><Icon n="hist" s={18}/>سجل التحميلات</h3>
-                {history.length>0 && <button onClick={()=>{save([]);toast('تم مسح السجل');}} className="text-xs flex items-center gap-1 hover:text-white" style={{color:'var(--mut)'}}><Icon n="trash" s={14}/>مسح الكل</button>}
-              </div>
-              {history.length>0 && <div className="flex items-center gap-2 rounded-xl px-3 mb-3" style={{background:'rgba(255,255,255,.05)'}}><Icon n="search" s={16} c="opacity-60"/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="بحث في السجل" aria-label="بحث في السجل" className="bg-transparent py-2 text-sm outline-none w-full placeholder:text-white/30"/></div>}
-              {history.length===0
-                ? <p className="text-sm leading-relaxed" style={{color:'var(--mut)'}}>لا توجد تحميلات بعد. الفيديوهات التي تحمّلها تظهر هنا للوصول السريع.</p>
-                : shown.length===0 ? <p className="text-sm" style={{color:'var(--mut)'}}>لا توجد نتائج مطابقة.</p>
-                : <ul className="grid gap-2 max-h-[520px] overflow-y-auto pr-1">
-                  {shown.map(h=>(
-                    <li key={h.id} className="flex items-center gap-2 rounded-2xl p-2 pop" style={{background:'rgba(255,255,255,.04)'}}>
-                      <button onClick={()=>{setUrl(h.url);reset();setTab('home');window.scrollTo({top:0,behavior:'smooth'});if(opts.auto)analyze(h.url);}} className="flex items-center gap-3 flex-1 min-w-0 text-right rounded-xl p-1 hover:bg-white/10 transition">
-                        <span className="w-10 h-10 rounded-xl grid place-items-center text-white font-bold shrink-0" style={{background:grad(PLATFORMS[h.platform].g)}}>{PLATFORMS[h.platform].glyph}</span>
-                        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold truncate">{h.title}</span><span className="text-xs" style={{color:'var(--mut)'}}>{h.fmt} · {ago(h.t)}</span></span>
-                      </button>
-                      <button onClick={()=>save(history.filter(x=>x.id!==h.id))} aria-label="حذف من السجل" className="p-2 rounded-full hover:bg-white/10" style={{color:'var(--mut)'}}><Icon n="x" s={14}/></button>
-                    </li>
-                  ))}
-                </ul>}
-            </div>
-          </aside>}
+          {tab==='history' && (
+  <section className="w-full grid gap-5">
+    <div className="grid grid-cols-2 gap-3">
+      {[[history.length,'تحميل'],[totalMb.toFixed(0)+'+ MB','إجمالي الحجم']].map(([v,l],i)=>(
+        <div key={i} className="glass rounded-2xl p-4 w-full">
+          <div className="font-black text-2xl" dir="ltr">{v}</div>
+          <div className="text-xs mt-1" style={{color:'var(--mut)'}}>{l}</div>
+        </div>
+      ))}
+    </div>
+    <div className="glass rounded-3xl p-4 sm:p-5 w-full">
+      <div className="flex items-center justify-between gap-2 mb-4">
+        <h3 className="font-extrabold flex items-center gap-2 text-base sm:text-lg">
+          <Icon n="hist" s={18}/>سجل التحميلات
+        </h3>
+        {history.length>0 && (
+          <button onClick={()=>{save([]);toast('تم مسح السجل');}} className="text-xs flex items-center gap-1 px-2.5 py-1 rounded-full glass chip">
+            <Icon n="trash" s={14}/>مسح السجل
+          </button>
+        )}
+      </div>
+      {history.length>0 && (
+        <div className="flex items-center gap-2 rounded-2xl px-3.5 py-2.5 mb-4 w-full" style={{background:'rgba(255,255,255,.06)'}}>
+          <Icon n="search" s={16} c="shrink-0 opacity-60"/>
+          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="ابحث في السجل..." className="bg-transparent text-sm w-full outline-none"/>
+          {q && <button onClick={()=>setQ('')} aria-label="مسح البحث" className="text-xs opacity-70"><Icon n="x" s={14}/></button>}
+        </div>
+      )}
+      {history.length===0 ? (
+        <p className="text-sm leading-relaxed py-4 text-center" style={{color:'var(--mut)'}}>
+          لا توجد تحميلات بعد. الفيديوهات التي تحمّلها تظهر هنا للوصول السريع.
+        </p>
+      ) : shown.length===0 ? (
+        <p className="text-sm py-4 text-center" style={{color:'var(--mut)'}}>
+          لا توجد نتائج مطابقة.
+        </p>
+      ) : (
+        <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5 w-full">
+          {shown.map(h=>(
+            <li key={h.id} className="flex items-center gap-2.5 rounded-2xl p-3 pop w-full min-w-0" style={{background:'rgba(255,255,255,.05)'}}>
+              <button onClick={()=>{setUrl(h.url);reset();setTab('home');window.scrollTo({top:0,behavior:'smooth'});}} className="flex items-center gap-3 flex-1 min-w-0 text-right">
+                <span className="w-10 h-10 rounded-xl grid place-items-center text-white font-bold shrink-0" style={{background:grad(PLATFORMS[h.platform]?.g || DEF)}}>
+                  {PLATFORMS[h.platform]?.glyph || '▶'}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold truncate">{h.title}</span>
+                  <span className="block text-xs mt-0.5" style={{color:'var(--mut)'}}>
+                    {[h.fmt, h.mb ? h.mb+' MB' : '', h.id ? ago(h.id) : ''].filter(Boolean).join(' • ')}
+                  </span>
+                </span>
+              </button>
+              <button onClick={()=>save(history.filter(x=>x.id!==h.id))} aria-label="حذف من السجل" className="p-2 rounded-xl hover:bg-white/10 shrink-0" style={{color:'var(--mut)'}}>
+                <Icon n="trash" s={16}/>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </section>
+)}
         </div>
         <footer className="text-center text-xs mt-14 leading-relaxed" style={{color:'var(--mut)'}}>حمّل فقط المحتوى الذي تملكه أو يُسمح لك بتحميله.</footer>
       </div>
